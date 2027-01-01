@@ -1,0 +1,25 @@
+name: release
+
+# 打包在私有的源码仓库里进行。打好的安装包推到 incoming 分支,这里核对后变成 Release,再删掉那个分支,
+# 所以包不会留在本仓库的历史里。
+on:
+  push:
+    branches: [incoming]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat dist/version)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::版本号不对"; exit 1; }
+          (cd dist && sha256sum -c SHA256SUMS)
+          gh release create "v$version" dist/*.apk dist/SHA256SUMS --target main --title "ACECode 安卓版 $version" --notes-file dist/notes.md
+          git push -q origin --delete incoming
